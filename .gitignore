@@ -1,0 +1,33 @@
+# Secrets / credentials — never commit these
+*.pem
+*.key
+*.env
+.env
+.env.*
+credentials*.json
+*secret*
+*token*.json
+token.json
+client_secrets.json
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+*.egg-info/
+dist/
+build/
+
+# PatchSeeker run artefacts
+*.bak
+findings.json
+patchseeker-report.json
+strix_runs/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
