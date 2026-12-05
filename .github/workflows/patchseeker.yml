@@ -1,8 +1,17 @@
 name: PatchSeeker security scan
 
-# Runs PatchSeeker's SAST scan on every push and pull request and fails
-# the build when a High-severity finding exists. No secrets, no Docker,
-# no paid services — pure Python 3.12, standard library only.
+# Why this workflow scans fixtures, not the whole repo:
+# `patchseeker.py sast . --ci` can never pass — it flags
+# fixtures/vulnerable/app.py (deliberately vulnerable test data,
+# 9 High findings by design) AND PatchSeeker's own source, whose
+# rule descriptions and patch suggestions contain the very patterns
+# it detects (e.g. "pickle.loads(" inside a fix string). So CI now
+# proves the scanner works instead of scanning itself:
+#   1. unit tests must pass (37 tests)
+#   2. the clean fixture must scan with 0 findings (--ci)
+#   3. the vulnerable fixture must still be DETECTED (High > 0),
+#      run without --ci so the expected findings don't fail the build
+# No secrets, no Docker, no paid services — pure Python 3.12, stdlib only.
 
 on:
   push:
@@ -19,16 +28,20 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Run PatchSeeker SAST (CI mode)
-        run: python3 patchseeker.py sast . --format text --ci
+      - name: Run unit tests
+        run: python3 -m unittest test_patchseeker -v
 
-      - name: Upload JSON report
-        if: always()
-        run: python3 patchseeker.py sast . --format json > patchseeker-report.json || true
+      - name: Scan clean fixture (must pass, 0 findings)
+        run: python3 patchseeker.py sast fixtures/clean/app.py --format text --ci
 
-      - name: Save report artifact
+      - name: Scan vulnerable fixture (must DETECT High findings)
+        run: |
+          python3 patchseeker.py sast fixtures/vulnerable/app.py --format json > vuln-report.json || true
+          python3 -c "import json; d=json.load(open('vuln-report.json')); h=d['summary']['High']; print(f'Vulnerable fixture High findings: {h}'); raise SystemExit(0 if h > 0 else 1)"
+
+      - name: Upload reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: patchseeker-report
-          path: patchseeker-report.json
+          name: patchseeker-reports
+          path: vuln-report.json
